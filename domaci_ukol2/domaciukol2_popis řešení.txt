@@ -12,8 +12,6 @@ Spuštěním hlavního workflow dojde k načtení scanu faktury a převedení na
 V lokálním adresáři je i výstupní csv soubor "faktury.csv"
 výstup z kontrolního běhu přiložen
 
-
-
 __________________________________________________________________________________________________________________________________________________________________
 
 
