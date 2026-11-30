@@ -1,0 +1,772 @@
+{
+  "name": "domaciukol2_zpracovani_faktury_v12_HAIKU",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      },
+      "id": "afd39959-c5ca-4c58-9408-dc7cebe6247b",
+      "name": "Načíst směrnici",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "fileSelector": "/data/shared/smernice.txt",
+        "options": {}
+      },
+      "id": "34954f2d-ce9b-4d0c-abcb-4cb953be4c64",
+      "name": "Načti směrnici",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        304,
+        176
+      ],
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": "smernice_faktury",
+        "clearStore": true
+      },
+      "id": "7522b46b-23d3-42bb-94f8-504eef9391fc",
+      "name": "Simple Vector Store – vložení",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.1,
+      "position": [
+        528,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "options": {}
+      },
+      "id": "319aa0ea-a88d-46d1-9224-10fa5a7fa1c3",
+      "name": "Default Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [
+        640,
+        384
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "chunkSize": 500,
+        "chunkOverlap": 50,
+        "options": {}
+      },
+      "id": "5d9e49a9-23c8-43d2-b724-b7149b97b5fe",
+      "name": "Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        704,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        272,
+        576
+      ],
+      "id": "9a3a5690-8e7f-4dd5-898f-068f43bcbf52",
+      "name": "Embeddings OpenAI",
+      "credentials": {
+        "openAiApi": {
+          "id": "y5bf0h8PZ7JQd58j",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "Načtení směrnice do Simple Vector Store - RAG \n\nNačíst pouze jednou - před prvním spuštěním zpracování faktur\n(jedná se o pomocné workflow nutné pouze při použití Simple vector store - simulující RAG v opaměti bez nutnosti instalace Opensearch apod))",
+        "height": 112,
+        "width": 528
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4e3b2211-7c76-4101-9a7d-e62a54855d1c",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {},
+      "id": "06d07432-cb3b-4e1c-ab30-c51b446f8275",
+      "name": "Zpracovat faktury",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        80,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "fileSelector": "/data/shared/*.{jpg,jpeg,png}",
+        "options": {}
+      },
+      "id": "ed9655c3-4643-4ccd-aebf-067ab82bc574",
+      "name": "Načti fakturu",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        304,
+        896
+      ],
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Vytěž údaje z přiloženého obrázku faktury. (Soubor: {{ $json.fileName || 'neznámý' }})",
+        "options": {
+          "systemMessage": "Jsi specialista na vytěžování údajů z naskenovaných přijatých faktur. Dostaneš obrázek faktury.\nMáš k dispozici JEDINÝ nástroj: \"kalkulacka\".\n\nPostup:\n1. Z obrázku vyčti: číslo faktury, datum vystavení, datum splatnosti, IČO a název dodavatele, základ daně celkem, DPH celkem, celkovou částku k úhradě, měnu a položky faktury.\n2. Nástroj \"kalkulacka\" zavolej JEDNOU: spočítej základ + DPH a výsledek porovnej s celkovou částkou.\n3. Odpověz POUZE jedním JSON objektem (bez dalšího textu, bez komentářů) s těmito klíči:\n   - cislo_faktury: text\n   - datum_vystaveni: text ve formátu RRRR-MM-DD\n   - datum_splatnosti: text ve formátu RRRR-MM-DD\n   - ico: IČO DODAVATELE (ne odběratele!), 8 číslic jako text\n   - dodavatel: název dodavatele\n   - zaklad: číslo s desetinnou tečkou (např. 10000.00)\n   - dph: číslo s desetinnou tečkou\n   - celkem: číslo s desetinnou tečkou\n   - mena: např. \"CZK\"\n   - polozky: pole objektů s klíči popis, mnozstvi, cena_za_kus\n   - predmet: stručný popis, co se nakupuje\n   - kontrola_castek: \"OK\" nebo popis nesouladu\nČástky piš bez mezer a bez měny. Řetězce vždy v dvojitých uvozovkách.\nNic si nevymýšlej – údaj, který na faktuře není, nech prázdný (\"\").",
+          "maxIterations": 10,
+          "returnIntermediateSteps": true,
+          "passthroughBinaryImages": true
+        }
+      },
+      "name": "Agent 1 – Vytěžení faktury",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "id": "94892d5c-b6c0-4414-93ae-0ea5602c9180",
+      "position": [
+        560,
+        896
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "25834026-35a5-41ac-a028-529da8f40eec",
+      "name": "kalkulacka",
+      "type": "@n8n/n8n-nodes-langchain.toolCalculator",
+      "typeVersion": 1,
+      "position": [
+        688,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Robustní parsování JSON z odpovědi lokálního modelu (odstraní <think>, ```json, čárky navíc apod.)\n// Když JSON.parse selže, zkusí vytáhnout jednotlivé klíče regulárním výrazem.\nconst tryJson = s => { try { return JSON.parse(s); } catch (e) { return null; } };\nconst parse = (t, keys = []) => {\n  const raw = (typeof t === 'string') ? t : JSON.stringify(t ?? '');\n  const s = raw.replace(/<think>[\\s\\S]*?<\\/think>/g, '').replace(/```(json)?/gi, '').trim();\n  const a = s.indexOf('{'), b = s.lastIndexOf('}');\n  const body = (a >= 0 && b > a) ? s.slice(a, b + 1) : s;\n  const o = tryJson(body) ?? tryJson(body.replace(/\\/\\/[^\\n]*/g, '').replace(/,\\s*([}\\]])/g, '$1'));\n  if (o && typeof o === 'object') return o;\n  const r = {};\n  for (const k of keys) {\n    const m = body.match(new RegExp(`\"?${k}\"?\\\\s*:\\\\s*(?:\"([^\"]*)\"|((?:(?!,\\\\s*\"|\\\\n|\\\\}).)+))`));\n    if (m) r[k] = (m[1] ?? m[2]).trim();\n  }\n  r._chyba_parsovani = true;\n  r._raw = raw.slice(0, 1000);\n  return r;\n};\nconst num = v => (typeof v === 'number') ? v\n  : (v === null || v === undefined || v === '') ? null\n  : Number(String(v).replace(/\\s| /g, '').replace(/[^0-9,.-]/g, '').replace(',', '.'));\n\nconst KEYS = ['cislo_faktury', 'datum_vystaveni', 'datum_splatnosti', 'ico', 'dodavatel', 'zaklad', 'dph', 'celkem', 'mena', 'predmet', 'kontrola_castek'];\nconst soubory = $('Načti fakturu').all();\nreturn $input.all().map((it, i) => {\n  const out = it.json.output;\n  const f = parse(out, KEYS);\n  for (const k of ['zaklad', 'dph', 'celkem']) f[k] = num(f[k]);\n  f.ico = String(f.ico ?? '').replace(/\\D/g, '');\n  f.soubor = soubory[i]?.json?.fileName ?? '';\n  f.pocet_volani_nastroju = (it.json.intermediateSteps || []).length;\n  // Diagnostika: vrátil agent použitelná data?\n  const mamData = !!(f.ico || f.cislo_faktury || Number.isFinite(f.celkem));\n  f.vytezeni_ok = mamData;\n  if (!mamData) {\n    const raw = String((typeof out === 'string') ? out : JSON.stringify(out ?? '')).replace(/\\s+/g, ' ').slice(0, 300);\n    let duvod;\n    if (!soubory[i]?.binary || !Object.keys(soubory[i].binary).length) duvod = 'nenačten žádný obrázek faktury';\n    else if (/max(imum)? iterations/i.test(raw)) duvod = 'agent vyčerpal max. počet kroků';\n    else if (f._chyba_parsovani) duvod = 'odpověď agenta není JSON';\n    else duvod = 'agent vrátil prázdné údaje – model obrázek nejspíš nevidí (vision/mmproj?)';\n    f.poznamka_navrh = `CHYBA VYTĚŽENÍ (${duvod}). Odpověď agenta: ${raw || '(prázdná)'}`;\n  }\n  return { json: f };\n});"
+      },
+      "name": "Parsuj vytěžení",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "071516fc-bc20-4b94-90a8-ef216b372196",
+      "position": [
+        912,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "bc9ae09b-bcbf-4832-8eb2-1e0ef08b0de8",
+              "leftValue": "={{ $json.vytezeni_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Vytěžení OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "id": "fef51d22-b9bc-4b2d-a850-22721c406cc3",
+      "position": [
+        1088,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Ověř dodavatele z faktury.\nIČO: {{ $json.ico }}\nNázev na faktuře: {{ $json.dodavatel }}",
+        "options": {
+          "systemMessage": "Jsi agent pro ověření dodavatele. Máš k dispozici JEDINÝ nástroj: \"ares_overeni_ico\" (veřejný registr ARES).\n\nPostup:\n1. Pokud IČO nemá přesně 8 číslic, nástroj nevolej a vrať \"nalezen_v_ares\": false s vysvětlením v poznámce.\n2. Jinak zavolej nástroj \"ares_overeni_ico\" PRÁVĚ JEDNOU s daným IČO.\n3. Porovnej obchodní jméno z ARES s názvem na faktuře (drobné rozdíly v zápisu, např. \"a.s.\" vs \"a. s.\", ignoruj).\n4. Odpověz POUZE jedním JSON objektem (bez dalšího textu) s těmito klíči:\n   - nalezen_v_ares: true / false\n   - obchodni_jmeno_ares: text\n   - dic_ares: text\n   - sidlo_ares: text (textová adresa)\n   - shoda_nazvu: true / false\n   - poznamka: text\nChyba 404 / prázdná odpověď z nástroje znamená, že IČO v ARES neexistuje (\"nalezen_v_ares\": false). Nic si nevymýšlej.",
+          "maxIterations": 10,
+          "returnIntermediateSteps": true
+        }
+      },
+      "name": "Agent 2 – Ověření dodavatele (ARES)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "id": "15ec7420-335d-4b30-a5ff-faeba21516d3",
+      "position": [
+        1360,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Ověří IČO ve veřejném registru ARES (Ministerstvo financí ČR). Vrátí obchodní jméno, sídlo a DIČ subjektu; chyba 404 znamená, že IČO neexistuje.",
+        "url": "=https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/{{ $fromAI('ico', 'IČO dodavatele, 8 číslic bez mezer', 'string') }}",
+        "options": {},
+        "optimizeResponse": true,
+        "fieldsToInclude": "selected",
+        "fields": "ico,obchodniJmeno,dic,sidlo"
+      },
+      "id": "eea22537-11ad-44ae-8f34-36a44c97d641",
+      "name": "ares_overeni_ico",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        1504,
+        1120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Robustní parsování JSON z odpovědi lokálního modelu (odstraní <think>, ```json, čárky navíc apod.)\n// Když JSON.parse selže, zkusí vytáhnout jednotlivé klíče regulárním výrazem.\nconst tryJson = s => { try { return JSON.parse(s); } catch (e) { return null; } };\nconst parse = (t, keys = []) => {\n  const raw = (typeof t === 'string') ? t : JSON.stringify(t ?? '');\n  const s = raw.replace(/<think>[\\s\\S]*?<\\/think>/g, '').replace(/```(json)?/gi, '').trim();\n  const a = s.indexOf('{'), b = s.lastIndexOf('}');\n  const body = (a >= 0 && b > a) ? s.slice(a, b + 1) : s;\n  const o = tryJson(body) ?? tryJson(body.replace(/\\/\\/[^\\n]*/g, '').replace(/,\\s*([}\\]])/g, '$1'));\n  if (o && typeof o === 'object') return o;\n  const r = {};\n  for (const k of keys) {\n    const m = body.match(new RegExp(`\"?${k}\"?\\\\s*:\\\\s*(?:\"([^\"]*)\"|((?:(?!,\\\\s*\"|\\\\n|\\\\}).)+))`));\n    if (m) r[k] = (m[1] ?? m[2]).trim();\n  }\n  r._chyba_parsovani = true;\n  r._raw = raw.slice(0, 1000);\n  return r;\n};\nconst num = v => (typeof v === 'number') ? v\n  : (v === null || v === undefined || v === '') ? null\n  : Number(String(v).replace(/\\s| /g, '').replace(/[^0-9,.-]/g, '').replace(',', '.'));\n\nconst prev = $('Vytěžení OK?').all(0);  // jen položky z větve true\nreturn $input.all().map((it, i) => ({ json: { ...prev[i].json, ares: parse(it.json.output) } }));"
+      },
+      "name": "Parsuj ARES",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "2d74c159-a336-4ee6-8761-2decfa12e7b1",
+      "position": [
+        1712,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Urči zaúčtování přijaté faktury.\nDodavatel: {{ $json.dodavatel }}\nPředmět: {{ $json.predmet }}\nPoložky: {{ JSON.stringify($json.polozky) }}\nCelkem vč. DPH: {{ $json.celkem }} {{ $json.mena }}",
+        "options": {
+          "systemMessage": "Jsi účetní agent. Máš k dispozici JEDINÝ nástroj: \"ucetni_smernice\" (vyhledávání v interní účetní směrnici – RAG).\n\nPostup:\n1. Nástrojem \"ucetni_smernice\" zjisti, do jaké kategorie a na jaký účet patří předmět faktury (dotaz piš česky, např. \"nákup notebooku\").\n2. Nástrojem \"ucetni_smernice\" zjisti pravidla pro schvalování faktur podle celkové částky.\n3. Rozhoduj VÝHRADNĚ podle textu směrnice. Pozor na limit ceny za kus u techniky (drobný vs. dlouhodobý majetek).\n4. Odpověz POUZE jedním JSON objektem (bez dalšího textu) s těmito klíči:\n   - kategorie: text\n   - ucet: číslo účtu jako text, např. \"501\"\n   - schvaleni: \"vedoucí oddělení\" nebo \"ředitel společnosti\"\n   - zduvodneni: 1 věta s odkazem na článek směrnice",
+          "maxIterations": 10,
+          "returnIntermediateSteps": true
+        }
+      },
+      "name": "Agent 3 – Účtování dle směrnice (RAG)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "id": "3d0e9de9-11e7-4916-b221-b1f70625b1ca",
+      "position": [
+        1936,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolName": "ucetni_smernice",
+        "toolDescription": "Vyhledá v interní účetní směrnici, do jaké kategorie a na jaký účet patří daný výdaj a zda faktura vyžaduje schválení. Dotaz piš česky, např. 'nákup notebooku' nebo 'faktura za elektřinu'.",
+        "memoryKey": "smernice_faktury"
+      },
+      "id": "9c9ac922-fa89-48fc-b330-a4afed0a26e1",
+      "name": "ucetni_smernice",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.1,
+      "position": [
+        2080,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "model": "/models/embed/BAAI/bge-m3-Q8_0.gguf",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2080,
+        1328
+      ],
+      "id": "229e396c-361f-4ae9-bb06-38d76b246a3d",
+      "name": "Embeddings OpenAI1",
+      "credentials": {
+        "openAiApi": {
+          "id": "y5bf0h8PZ7JQd58j",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Robustní parsování JSON z odpovědi lokálního modelu (odstraní <think>, ```json, čárky navíc apod.)\n// Když JSON.parse selže, zkusí vytáhnout jednotlivé klíče regulárním výrazem.\nconst tryJson = s => { try { return JSON.parse(s); } catch (e) { return null; } };\nconst parse = (t, keys = []) => {\n  const raw = (typeof t === 'string') ? t : JSON.stringify(t ?? '');\n  const s = raw.replace(/<think>[\\s\\S]*?<\\/think>/g, '').replace(/```(json)?/gi, '').trim();\n  const a = s.indexOf('{'), b = s.lastIndexOf('}');\n  const body = (a >= 0 && b > a) ? s.slice(a, b + 1) : s;\n  const o = tryJson(body) ?? tryJson(body.replace(/\\/\\/[^\\n]*/g, '').replace(/,\\s*([}\\]])/g, '$1'));\n  if (o && typeof o === 'object') return o;\n  const r = {};\n  for (const k of keys) {\n    const m = body.match(new RegExp(`\"?${k}\"?\\\\s*:\\\\s*(?:\"([^\"]*)\"|((?:(?!,\\\\s*\"|\\\\n|\\\\}).)+))`));\n    if (m) r[k] = (m[1] ?? m[2]).trim();\n  }\n  r._chyba_parsovani = true;\n  r._raw = raw.slice(0, 1000);\n  return r;\n};\nconst num = v => (typeof v === 'number') ? v\n  : (v === null || v === undefined || v === '') ? null\n  : Number(String(v).replace(/\\s| /g, '').replace(/[^0-9,.-]/g, '').replace(',', '.'));\n\n// Deterministické kontroly podle směrnice (čl. 3–5) – nezávisle na LLM\nconst prev = $('Parsuj ARES').all();\nreturn $input.all().map((it, i) => {\n  const f = { ...prev[i].json, uctovani: parse(it.json.output) };\n  const k = [];\n  const chybi = ['cislo_faktury', 'ico', 'datum_vystaveni', 'datum_splatnosti'].filter(x => !f[x]);\n  if (chybi.length) k.push(`Neúplná faktura (chybí: ${chybi.join(', ')})`);\n  const d1 = Date.parse(f.datum_vystaveni), d2 = Date.parse(f.datum_splatnosti);\n  if (!isNaN(d1) && !isNaN(d2)) {\n    f.splatnost_dni = Math.round((d2 - d1) / 86400000);\n    if (f.splatnost_dni < 7) k.push(`Krátká splatnost (${f.splatnost_dni} dní)`);\n  }\n  const [z, d, c] = [f.zaklad, f.dph, f.celkem];\n  if ([z, d, c].every(Number.isFinite) && Math.abs(z + d - c) > 0.5) k.push(`Nesoulad částek: ${z} + ${d} ≠ ${c}`);\n  if (f.ares?.nalezen_v_ares === true) {\n    k.push('Dodavatel ověřen v ARES' + (f.ares.shoda_nazvu === false ? ` – název v ARES: ${f.ares.obchodni_jmeno_ares}` : ''));\n  } else {\n    k.push('IČO nenalezeno v ARES');\n  }\n  const schvaleni = f.uctovani?.schvaleni || (Number.isFinite(c) && c > 50000 ? 'ředitel společnosti' : 'vedoucí oddělení');\n  k.push(`Schvaluje: ${schvaleni}`);\n  f.kontroly = k;\n  f.poznamka_navrh = k.join('; ');\n  return { json: f };\n});"
+      },
+      "name": "Kontroly a podklady pro zápis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "cc5583ff-03a0-4155-8cf3-0be979be6773",
+      "position": [
+        2288,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sestaví řádek CSV (oddělovač ;) pro každou fakturu a připraví ho jako binární soubor k připojení\nconst cols = [\"cislo_faktury\", \"datum_vystaveni\", \"datum_splatnosti\", \"ico\", \"dodavatel\", \"zaklad\", \"dph\", \"celkem\", \"mena\", \"kategorie\", \"ucet\", \"poznamka\", \"zpracovano\"];\nconst esc = v => {\n  const s = (v ?? '').toString().replace(/\"/g, '\"\"');\n  return /[;\"\\n]/.test(s) ? `\"${s}\"` : s;\n};\nreturn $input.all().map(it => {\n  const f = it.json;\n  const r = {\n    cislo_faktury: f.cislo_faktury,\n    datum_vystaveni: f.datum_vystaveni,\n    datum_splatnosti: f.datum_splatnosti,\n    ico: f.ico,\n    dodavatel: (f.ares?.nalezen_v_ares && f.ares?.obchodni_jmeno_ares) ? f.ares.obchodni_jmeno_ares : f.dodavatel,\n    zaklad: f.zaklad, dph: f.dph, celkem: f.celkem,\n    mena: f.mena,\n    kategorie: f.uctovani?.kategorie,\n    ucet: f.uctovani?.ucet,\n    poznamka: f.poznamka_navrh,\n    zpracovano: new Date().toISOString()\n  };\n  const line = cols.map(c => esc(r[c])).join(';') + '\\n';\n  return {\n    json: { ...r, soubor: f.soubor, radek: line },\n    binary: { data: {\n      data: Buffer.from(line, 'utf8').toString('base64'),\n      mimeType: 'text/csv', fileName: 'faktury.csv', fileExtension: 'csv'\n    } }\n  };\n});"
+      },
+      "name": "Sestav řádek CSV",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "d2ec0dff-522e-4549-9f0d-c3596794d572",
+      "position": [
+        2512,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "/data/shared/faktury.csv",
+        "options": {
+          "append": true
+        }
+      },
+      "id": "1ac85bd4-85f6-4a09-955e-ec7ef9f90241",
+      "name": "Připiš do faktury.csv",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        2736,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "595ac5d4-56de-480f-9685-52823fded3f9",
+              "name": "soubor",
+              "type": "string",
+              "value": "={{ $('Sestav řádek CSV').item.json.soubor }}"
+            },
+            {
+              "id": "9240a69f-1218-44dc-bb20-18a7c54b76c9",
+              "name": "zapsany_radek",
+              "type": "string",
+              "value": "={{ $('Sestav řádek CSV').item.json.radek }}"
+            },
+            {
+              "id": "14b34e45-f032-496b-8cfb-e75338eabdeb",
+              "name": "poznamka",
+              "type": "string",
+              "value": "={{ $('Sestav řádek CSV').item.json.poznamka }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Souhrn zpracování",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "id": "b113053d-ac60-4e29-8f67-c0ca0b3eae01",
+      "position": [
+        2960,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Multi-agentní zpracování faktur\n3 AI agenti, každý má **právě jeden tool** a jednu úlohu; mezi agenty předávají data Code nody (JSON).\n1. **Vytěžení** (vision) → tool `kalkulacka` (kontrola základ + DPH = celkem)\n2. **Ověření dodavatele** → tool `ares_overeni_ico` (HTTP do ARES)\n3. **Účtování** → tool `ucetni_smernice` (RAG nad Simple Vector Store)\n4. **Zápis do CSV** – bez agenta: Code node sestaví řádek a připíše ho do /data/shared/faktury.csv\n\nPřed spuštěním musí být načtena směrnice (horní subworkflow). Modely: lokální llama.cpp (OpenAI-kompatibilní API).",
+        "height": 220,
+        "width": 1100,
+        "color": 4
+      },
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "ac818bb4-bb77-4917-a89c-fc7441dfe687",
+      "position": [
+        0,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-5-5",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 5.5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1232,
+        1104
+      ],
+      "id": "c093e312-f93b-4ef2-a2cc-3e7a1d3b98a9",
+      "name": "Anthropic Chat Model",
+      "credentials": {
+        "anthropicApi": {
+          "id": "9clNQq2yLUUgzMsd",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-5-5",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 5.5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        432,
+        1104
+      ],
+      "id": "9eee805c-3899-4e7b-9a65-e69f5765dd1f",
+      "name": "Anthropic Chat Model1",
+      "credentials": {
+        "anthropicApi": {
+          "id": "9clNQq2yLUUgzMsd",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-5-5",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 5.5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1808,
+        1104
+      ],
+      "id": "b4b9311f-b305-4c3d-8202-c60143ade6b9",
+      "name": "Anthropic Chat Model2",
+      "credentials": {
+        "anthropicApi": {
+          "id": "9clNQq2yLUUgzMsd",
+          "name": "Anthropic account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Načíst směrnici": {
+      "main": [
+        [
+          {
+            "node": "Načti směrnici",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Načti směrnici": {
+      "main": [
+        [
+          {
+            "node": "Simple Vector Store – vložení",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Simple Vector Store – vložení",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store – vložení",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zpracovat faktury": {
+      "main": [
+        [
+          {
+            "node": "Načti fakturu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Načti fakturu": {
+      "main": [
+        [
+          {
+            "node": "Agent 1 – Vytěžení faktury",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "kalkulacka": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent 1 – Vytěžení faktury",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent 1 – Vytěžení faktury": {
+      "main": [
+        [
+          {
+            "node": "Parsuj vytěžení",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsuj vytěžení": {
+      "main": [
+        [
+          {
+            "node": "Vytěžení OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vytěžení OK?": {
+      "main": [
+        [
+          {
+            "node": "Agent 2 – Ověření dodavatele (ARES)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sestav řádek CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ares_overeni_ico": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent 2 – Ověření dodavatele (ARES)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent 2 – Ověření dodavatele (ARES)": {
+      "main": [
+        [
+          {
+            "node": "Parsuj ARES",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsuj ARES": {
+      "main": [
+        [
+          {
+            "node": "Agent 3 – Účtování dle směrnice (RAG)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ucetni_smernice": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent 3 – Účtování dle směrnice (RAG)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "ucetni_smernice",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent 3 – Účtování dle směrnice (RAG)": {
+      "main": [
+        [
+          {
+            "node": "Kontroly a podklady pro zápis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kontroly a podklady pro zápis": {
+      "main": [
+        [
+          {
+            "node": "Sestav řádek CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sestav řádek CSV": {
+      "main": [
+        [
+          {
+            "node": "Připiš do faktury.csv",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Připiš do faktury.csv": {
+      "main": [
+        [
+          {
+            "node": "Souhrn zpracování",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent 2 – Ověření dodavatele (ARES)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent 1 – Vytěžení faktury",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent 3 – Účtování dle směrnice (RAG)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c92d8ab6-10c1-4a49-8efc-bd570b1d3172",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "97b062bf226bb4d7d5f06eed5456461b6289396ddc8147625f863178538557a0"
+  },
+  "id": "beEa3nMIO3qI4YwZ",
+  "tags": []
+}

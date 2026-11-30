@@ -1,0 +1,30 @@
+
+vstup:
+
+před použitím je nutné jednou spustit subworkflow pro naplnění Simple Vector Store, který funguje v roli RAG a obsahem jsou účetní "směrnice"
+
+Vstup:
+v lokálním adresáři je vložena faktura
+příklad faktury přiložen
+
+Spuštěním hlavního workflow dojde k načtení scanu faktury a převedení nad dat, k provedení kontrol a k uložení do csv např pro automatizovaný import apod.
+
+V lokálním adresáři je i výstupní csv soubor "faktury.csv"
+výstup z kontrolního běhu přiložen
+
+
+
+__________________________________________________________________________________________________________________________________________________________________
+
+
+**Zpracování přijatých faktur – multiagentní workflow v n8n**
+
+Workflow načte naskenovanou fakturu (JPG/PNG), postupně ji zpracují tři AI agenti a výsledek se připíše jako řádek do `faktury.csv`. Každý agent má jednu úlohu a právě jeden tool.
+
+1. **RAG – načtení směrnice:** pomocné subworkflow rozdělí účetní směrnici (`smernice.txt`) na části. Ty se převedou lokálním embedding modelem bge-m3 (llama.cpp) na vektory a uloží do Simple Vector Store.
+2. **Agent 1 – Vytěžení** (Claude Haiku, vision): z obrázku vyčte číslo faktury, data, IČO, dodavatele, částky a položky. Toolem `kalkulacka` ověří, že základ + DPH = celkem.
+3. **Agent 2 – Ověření dodavatele:** toolem `ares_overeni_ico` (HTTP dotaz do registru ARES) ověří IČO a název dodavatele.
+4. **Agent 3 – Účtování:** toolem `ucetni_smernice` (RAG dotaz do vektorové databáze) určí kategorii výdaje, účet a kdo fakturu schvaluje.
+5. **Kontroly a zápis:** Code nody kontrolují úplnost faktury, krátkou splatnost a součet částek a z výsledků sestaví poznámku. Pak se řádek připíše do `/data/shared/faktury.csv`. Pokud vytěžení selže, workflow další agenty přeskočí a do CSV zapíše řádek s popisem chyby.
+
+**Použité technologie:** n8n, Claude Haiku (inference agentů), lokální llama.cpp s bge-m3 (embeddingy), REST API ARES.

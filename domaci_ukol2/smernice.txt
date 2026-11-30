@@ -1,0 +1,53 @@
+SMĚRNICE PRO ZPRACOVÁNÍ A ÚČTOVÁNÍ PŘIJATÝCH FAKTUR
+(interní směrnice společnosti – verze pro školní projekt)
+
+1. Účel směrnice
+Směrnice určuje, jak se přijaté faktury zařazují do kategorií výdajů, na jaké účty se účtují a kdy vyžadují schválení.
+
+2. Kategorie výdajů a účty
+
+2.1 IT vybavení a drobný hmotný majetek
+Notebooky, počítače, monitory, tiskárny, telefony, klávesnice a další technika s cenou do 80 000 Kč za kus.
+Kategorie: IT vybavení. Účet: 501 – Spotřeba materiálu (drobný majetek).
+Technika s cenou nad 80 000 Kč za kus je dlouhodobý majetek. Kategorie: Dlouhodobý majetek. Účet: 022.
+
+2.2 Software, licence a cloudové služby
+Předplatné software, licence, hosting, domény, cloudové služby (např. Microsoft 365, Google Workspace).
+Kategorie: Služby IT. Účet: 518 – Ostatní služby.
+
+2.3 Energie
+Elektřina, plyn, teplo a voda.
+Kategorie: Energie. Účet: 502 – Spotřeba energie.
+
+2.4 Kancelářské potřeby
+Papír, tonery, psací potřeby, šanony, drobné kancelářské vybavení.
+Kategorie: Kancelářské potřeby. Účet: 501 – Spotřeba materiálu.
+
+2.5 Telekomunikace
+Mobilní tarify, internetové připojení, pevné linky.
+Kategorie: Telekomunikace. Účet: 518 – Ostatní služby.
+
+2.6 Cestovné a doprava
+Jízdenky, letenky, ubytování na služebních cestách, pohonné hmoty.
+Kategorie: Cestovné. Účet: 512 – Cestovné.
+
+2.7 Opravy a údržba
+Servis techniky, opravy vybavení a prostor.
+Kategorie: Opravy a údržba. Účet: 511 – Opravy a udržování.
+
+2.8 Ostatní služby
+Poradenství, školení, právní a účetní služby, úklid.
+Kategorie: Ostatní služby. Účet: 518 – Ostatní služby.
+
+3. Schvalování faktur
+Faktura s celkovou částkou do 50 000 Kč včetně DPH se schvaluje vedoucím oddělení.
+Faktura s celkovou částkou nad 50 000 Kč včetně DPH vyžaduje schválení ředitelem společnosti.
+Faktura od nového dodavatele, který není v číselníku dodavatelů, vyžaduje ověření dodavatele v registru ARES a schválení vedoucím oddělení.
+
+4. Kontrola faktury
+U každé faktury se kontroluje, že součet základu daně a DPH odpovídá celkové částce.
+Faktura musí obsahovat číslo faktury, IČO dodavatele, datum vystavení a datum splatnosti.
+Chybí-li některý z těchto údajů, faktura se označí poznámkou "Neúplná faktura" a vrátí se dodavateli.
+
+5. Splatnost
+Standardní splatnost přijatých faktur je 14 dní. Faktura se splatností kratší než 7 dní se označí poznámkou "Krátká splatnost".
