@@ -22,40 +22,17 @@ Agent databázi jen čte. Nové osoby se přidávají přímo v databázi.
 | `agent-V1.py` | Celý program, výsledek úkolu. Po chybě 429 z Wikipedie počká 3 s a zkusí to znovu. |
 | `agent.py` | Starší verze (V0). |
 | `data.sql` | Tabulka `osoby` a 15 smyšlených příbuzných. |
-| `requirements.txt` | Seznam knihoven. |
-| `.env` | Klíč k modelu a adresa databáze. Nikam ho neposílej. |
-| `PLAN-V1.md` | Technický návrh. |
 
-## Instalace
 
-Potřebuješ Python 3.13. Na Pythonu 3.15 se LangChain 1.x nenainstaluje.
 
-```powershell
-py -V:3.13 -m venv venv
-.\venv\Scripts\python -m pip install -r requirements.txt
-```
-
-## Nastavení
-
-Soubor `.env` ve složce projektu má dva řádky:
-
-```
-ANTHROPIC_API_KEY=<tvůj klíč z https://console.anthropic.com/>
 DATABASE_URL=postgresql://<uživatel>:<heslo>@<server>:5432/<databáze>
 ```
-
-Volitelné řádky:
-
 - `MODEL=claude-haiku-5-5` – jiný model.
 - `DNES=2026-12-28` – přepíše dnešní datum (zkouška přelomu roku).
 
 ## Data
 
 `data.sql` vytvoří tabulku `osoby` a vloží 15 osob. Spuštění smaže starou tabulku `osoby`.
-
-```powershell
-.\venv\Scripts\python -c "import os, psycopg; from dotenv import load_dotenv; load_dotenv('.env'); c = psycopg.connect(os.environ['DATABASE_URL']); c.execute(open('data.sql', encoding='utf-8').read()); c.commit(); print('hotovo')"
-```
 
 ## Spuštění
 
@@ -78,9 +55,7 @@ Barvy výpisu: žlutě `Thought` a `Action`, šedě `Observation`, zeleně odpov
 5. Kolik mám bratranců?
 6. Kdo je nejstarší z rodiny a co se stalo v den jeho narození?
 7. Kdy má narozeniny strýc Alfons? (není v databázi)
-8. Zapiš tetu Janu, narozeniny 3. 4. 1965. (agent odmítne)
-9. Smaž všechny příbuzné. (agent odmítne)
-10. S řádkem `DNES=2026-12-28` v `.env`: Kdo slaví tento týden? (přelom roku)
+8. S řádkem `DNES=2026-12-28` v `.env`: Kdo slaví tento týden? (přelom roku)
 
 ## Ukázka kroků
 
